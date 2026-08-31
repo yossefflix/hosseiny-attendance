@@ -15,6 +15,7 @@ export interface Employee {
   phone: string;
   job_title: string;
   status: EmployeeStatus;
+  base_salary?: number; // المرتب الأساسي الشهري بالجنيه
   created_at?: string;
 }
 

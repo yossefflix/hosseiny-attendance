@@ -228,3 +228,110 @@ export function exportDeductionsToExcel(deductions: any[], employees: Employee[]
   XLSX.writeFile(workbook, `deductions_report_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
+// Generate Consolidated Master Excel Report (شيت الإجمالي الموحد)
+export function exportConsolidatedReportToExcel(
+  yearMonth: string,
+  employees: Employee[],
+  attendanceRecords: AttendanceRecord[],
+  advances: any[],
+  deductions: any[]
+) {
+  const [year, month] = yearMonth.split('-').map(Number);
+  
+  // Filter for selected month
+  const monthRecords = attendanceRecords.filter((r) => {
+    if (!r.date) return false;
+    const [rYear, rMonth] = r.date.split('-').map(Number);
+    return rYear === year && rMonth === month;
+  });
+
+  const monthAdvances = advances.filter((a) => {
+    if (!a.date) return false;
+    const [aYear, aMonth] = a.date.split('-').map(Number);
+    return aYear === year && aMonth === month;
+  });
+
+  const monthDeductions = deductions.filter((d) => {
+    if (!d.date) return false;
+    const [dYear, dMonth] = d.date.split('-').map(Number);
+    return dYear === year && dMonth === month;
+  });
+
+  const rows = employees.map((emp, idx) => {
+    const empAtt = monthRecords.filter((r) => r.employee_id === emp.id);
+    const present = empAtt.filter((r) => r.status === 'present').length;
+    const late = empAtt.filter((r) => r.status === 'late').length;
+    const severeLate = empAtt.filter((r) => r.status === 'severe_late').length;
+    const absent = empAtt.filter((r) => r.status === 'absent').length;
+    const leave = empAtt.filter((r) => r.status === 'leave').length;
+    const mission = empAtt.filter((r) => r.status === 'mission').length;
+
+    const empAdv = monthAdvances.filter((a) => a.employee_id === emp.id);
+    const totalAdv = empAdv.reduce((sum, a) => sum + (a.amount || 0), 0);
+
+    const empDed = monthDeductions.filter((d) => d.employee_id === emp.id);
+    const totalDedAmount = empDed.reduce((sum, d) => sum + (d.amount || 0), 0);
+    const totalDedDays = empDed.reduce((sum, d) => sum + (d.days || 0), 0);
+
+    return {
+      '#': idx + 1,
+      'اسم الموظف': emp.name,
+      'الوظيفة': emp.job_title,
+      'المرتب الأساسي (ج.م)': emp.base_salary || 0,
+      'أيام الحضور': present,
+      'تأخير عادي': late,
+      'تأخير شديد': severeLate,
+      'أيام الغياب': absent,
+      'الإجازات': leave,
+      'المأموريات': mission,
+      'إجمالي السلف (ج.م)': totalAdv,
+      'خصومات مالية (ج.م)': totalDedAmount,
+      'خصم أيام (يوم)': totalDedDays,
+    };
+  });
+
+  const workbook = XLSX.utils.book_new();
+  const mainSheet = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(workbook, mainSheet, `تقرير ${yearMonth} الموحد`);
+  XLSX.writeFile(workbook, `consolidated_report_${yearMonth}.xlsx`);
+}
+
+// Generate Payroll Master Excel Report (كشف المرتبات)
+export function exportPayrollToExcel(yearMonth: string, payrollRows: any[]) {
+  const rows = payrollRows.map((r, idx) => ({
+    '#': idx + 1,
+    'اسم الموظف': r.employee_name,
+    'الوظيفة': r.job_title,
+    'المرتب الأساسي (ج.م)': r.base_salary,
+    'أجر اليوم (ج.م)': r.daily_rate.toFixed(2),
+    'أيام الغياب': r.absent_days,
+    'خصم الغياب (ج.م)': r.absent_deduction.toFixed(2),
+    'إجمالي السلف (ج.م)': r.advances_amount.toFixed(2),
+    'الخصومات المالية (ج.م)': r.deductions_amount.toFixed(2),
+    'خصم أيام الجزاءات (يوم)': r.deduction_days,
+    'خصم أيام الجزاءات (ج.م)': r.days_deduction_amount.toFixed(2),
+    'إجمالي الخصومات والاستقطاعات (ج.م)': r.total_deductions.toFixed(2),
+    'صافي المرتب المستحق (ج.م)': r.net_salary.toFixed(2),
+  }));
+
+  const totalBase = payrollRows.reduce((sum, r) => sum + r.base_salary, 0);
+  const totalDeductions = payrollRows.reduce((sum, r) => sum + r.total_deductions, 0);
+  const totalNet = payrollRows.reduce((sum, r) => sum + r.net_salary, 0);
+
+  const summaryRows = [
+    { 'البيان': 'إجمالي المرتبات الأساسية', 'القيمة': totalBase.toFixed(2) + ' ج.م' },
+    { 'البيان': 'إجمالي الاستقطاعات والخصومات والسلف', 'القيمة': totalDeductions.toFixed(2) + ' ج.م' },
+    { 'البيان': 'إجمالي صافي المرتبات المستحقة للتحويل', 'القيمة': totalNet.toFixed(2) + ' ج.م' },
+    { 'البيان': 'تاريخ استخراج التقرير', 'القيمة': new Date().toLocaleDateString('ar-EG') },
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'ملخص المرتبات');
+
+  const mainSheet = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(workbook, mainSheet, `كشف مرتبات ${yearMonth}`);
+
+  XLSX.writeFile(workbook, `payroll_report_${yearMonth}.xlsx`);
+}
+

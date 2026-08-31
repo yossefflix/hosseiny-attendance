@@ -191,17 +191,20 @@ app.prepare().then(() => {
 
   expressApp.post('/api/employees', (req, res) => {
     const db = loadDb();
-    const { id, name, phone, job_title, status } = req.body;
+    const { id, name, phone, job_title, status, base_salary } = req.body;
     const empId = id || `emp-${Date.now()}`;
 
     const existingIdx = db.employees.findIndex((e) => e.id === empId);
+    const existingEmp = existingIdx !== -1 ? db.employees[existingIdx] : null;
+
     const updatedEmp = {
       id: empId,
       name: name ? name.trim() : 'موظف',
       phone: phone ? phone.trim() : '',
       job_title: job_title ? job_title.trim() : 'فني تكييف',
       status: status || 'active',
-      created_at: existingIdx !== -1 ? db.employees[existingIdx].created_at : new Date().toISOString(),
+      base_salary: base_salary !== undefined ? parseFloat(base_salary) || 0 : (existingEmp?.base_salary || 0),
+      created_at: existingEmp ? existingEmp.created_at : new Date().toISOString(),
     };
 
     if (existingIdx !== -1) {
@@ -213,6 +216,19 @@ app.prepare().then(() => {
     saveDb(db);
     broadcastUpdate();
     res.json(updatedEmp);
+  });
+
+  expressApp.put('/api/employees/:id/salary', (req, res) => {
+    const db = loadDb();
+    const { id } = req.params;
+    const { base_salary } = req.body;
+    const emp = db.employees.find((e) => e.id === id);
+    if (!emp) return res.status(404).json({ error: 'Employee not found' });
+
+    emp.base_salary = parseFloat(base_salary) || 0;
+    saveDb(db);
+    broadcastUpdate();
+    res.json({ success: true, employee: emp });
   });
 
   expressApp.put('/api/employees/:id/toggle', (req, res) => {

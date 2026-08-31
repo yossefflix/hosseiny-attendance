@@ -11,6 +11,8 @@ import AdvancesView from '@/components/AdvancesView';
 import AddAdvanceModal from '@/components/AddAdvanceModal';
 import DeductionsView from '@/components/DeductionsView';
 import AddDeductionModal from '@/components/AddDeductionModal';
+import ConsolidatedSummaryView from '@/components/ConsolidatedSummaryView';
+import SalariesView from '@/components/SalariesView';
 import { EmployeeProfileModal } from '@/components/EmployeeProfileModal';
 import { EditAttendanceModal } from '@/components/EditAttendanceModal';
 import { AuditLogView } from '@/components/AuditLogView';
@@ -181,6 +183,25 @@ export default function Home() {
               advances={advances}
               onRefresh={loadData}
               onOpenAddModal={(emp) => setAddAdvanceEmployee(emp)}
+            />
+          )}
+
+          {activeTab === 'consolidated' && (
+            <ConsolidatedSummaryView
+              employees={employees}
+              attendanceRecords={attendanceRecords}
+              advances={advances}
+              deductions={deductions}
+            />
+          )}
+
+          {activeTab === 'salaries' && (
+            <SalariesView
+              employees={employees}
+              attendanceRecords={attendanceRecords}
+              advances={advances}
+              deductions={deductions}
+              onRefresh={loadData}
             />
           )}
 

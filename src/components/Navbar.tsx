@@ -20,6 +20,8 @@ export type ActiveTab =
   | 'dashboard'
   | 'daily_report'
   | 'monthly_report'
+  | 'consolidated'
+  | 'salaries'
   | 'late_employees'
   | 'employees'
   | 'advances'
@@ -38,10 +40,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, todayDa
     { id: 'dashboard', label: 'لوحة التحكم', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'daily_report', label: 'التقرير اليومي', icon: <CalendarDays className="w-5 h-5" /> },
     { id: 'monthly_report', label: 'التقرير الشهري', icon: <FileSpreadsheet className="w-5 h-5" /> },
+    { id: 'consolidated', label: 'الإجمالي 📊', icon: <span className="text-base">📊</span> },
+    { id: 'salaries', label: 'المرتبات 💵', icon: <span className="text-base">💵</span> },
     { id: 'late_employees', label: 'المتأخرين ⚠️', icon: <AlertTriangle className="w-5 h-5 text-amber-400" /> },
     { id: 'employees', label: 'الموظفين', icon: <Users className="w-5 h-5" /> },
-    { id: 'advances', label: 'السلف المالية 💰', icon: <span className="text-base">💵</span> },
-    { id: 'deductions', label: 'الخصومات المالية 🔻', icon: <span className="text-base">🔻</span> },
+    { id: 'advances', label: 'السلف 💰', icon: <span className="text-base">💵</span> },
+    { id: 'deductions', label: 'الخصومات 🔻', icon: <span className="text-base">🔻</span> },
     { id: 'audit_log', label: 'سجل التعديلات', icon: <History className="w-5 h-5" /> },
     { id: 'settings', label: 'الإعدادات', icon: <Settings className="w-5 h-5" /> },
   ];

@@ -480,6 +480,27 @@ export class AttendanceStore {
     return savedEmployee;
   }
 
+  static async updateEmployeeSalary(employeeId: string, baseSalary: number): Promise<void> {
+    const employees = this.getEmployees();
+    const idx = employees.findIndex((e) => e.id === employeeId);
+    if (idx !== -1) {
+      employees[idx].base_salary = baseSalary;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(employees));
+      }
+    }
+
+    try {
+      await fetch(`/api/employees/${employeeId}/salary`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base_salary: baseSalary }),
+      });
+    } catch (err) {
+      console.error('Update employee salary error:', err);
+    }
+  }
+
   static async toggleEmployeeStatus(id: string): Promise<void> {
     const employees = this.getEmployees();
     const employee = employees.find((e) => e.id === id);
