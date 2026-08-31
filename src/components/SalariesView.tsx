@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Employee, AttendanceRecord, AdvanceRecord, DeductionRecord } from '@/types';
 import { AttendanceStore } from '@/lib/store';
 import { exportPayrollToExcel } from '@/lib/excel';
@@ -13,6 +13,8 @@ interface SalariesViewProps {
   onRefresh: () => void;
 }
 
+const SALARIES_PASSWORD = '258369';
+
 export default function SalariesView({
   employees,
   attendanceRecords,
@@ -20,6 +22,19 @@ export default function SalariesView({
   deductions,
   onRefresh,
 }: SalariesViewProps) {
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
+  const [passInput, setPassInput] = useState<string>('');
+  const [passError, setPassError] = useState<string>('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('salaries_unlocked');
+      if (saved === 'true') {
+        setIsUnlocked(true);
+      }
+    }
+  }, []);
+
   const now = new Date();
   const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthStr);
@@ -27,6 +42,70 @@ export default function SalariesView({
   const [editSalaryVal, setEditSalaryVal] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passInput === SALARIES_PASSWORD) {
+      setIsUnlocked(true);
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('salaries_unlocked', 'true');
+      }
+      setPassError('');
+      setPassInput('');
+    } else {
+      setPassError('❌ كلمة السر غير صحيحة! يرجى التأكد وإعادة المحاولة.');
+    }
+  };
+
+  const handleLock = () => {
+    setIsUnlocked(false);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('salaries_unlocked');
+    }
+  };
+
+  if (!isUnlocked) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center p-4 animate-fadeIn">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl space-y-6 text-center backdrop-blur-xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-emerald-500"></div>
+
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-3xl mx-auto shadow-xl shadow-amber-500/10">
+            🔒
+          </div>
+
+          <div>
+            <h3 className="text-2xl font-black text-white">قسم المرتبات محمي</h3>
+            <p className="text-slate-400 text-sm mt-1">
+              يرجى إدخال كلمة السر الخاصة بالمرتبات للوصول للكشوفات والتفاصيل
+            </p>
+          </div>
+
+          <form onSubmit={handleUnlock} className="space-y-4">
+            {passError && (
+              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs font-bold animate-shake">
+                {passError}
+              </div>
+            )}
+            <input
+              type="password"
+              placeholder="أدخل كلمة السر (258369)"
+              value={passInput}
+              onChange={(e) => setPassInput(e.target.value)}
+              autoFocus
+              className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3 text-center text-white text-lg tracking-widest font-mono focus:outline-none transition"
+            />
+            <button
+              type="submit"
+              className="w-full bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2"
+            >
+              <span>🔑</span> فتح قسم المرتبات
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   const [yearNum, monthNum] = selectedMonth.split('-').map(Number);
 
@@ -136,12 +215,21 @@ export default function SalariesView({
               خصم الغياب والسلف والخصومات المالية والأيام تلقائياً من المرتب الأساسي لحساب صافي الراتب
             </p>
           </div>
-          <button
-            onClick={handleExport}
-            className="self-start md:self-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-950/30 transition flex items-center gap-2"
-          >
-            <span>📊</span> تصدير كشف المرتبات لـ Excel
-          </button>
+          <div className="flex items-center gap-3 self-start md:self-auto">
+            <button
+              onClick={handleExport}
+              className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-950/30 transition flex items-center gap-2"
+            >
+              <span>📊</span> تصدير كشف المرتبات لـ Excel
+            </button>
+            <button
+              onClick={handleLock}
+              className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl font-bold text-sm border border-slate-700 transition flex items-center gap-1.5"
+              title="قفل قسم المرتبات"
+            >
+              <span>🔒</span> قفل القسم
+            </button>
+          </div>
         </div>
 
         {/* Filters and Month Picker */}
