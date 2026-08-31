@@ -89,7 +89,7 @@ export default function SalariesView({
             )}
             <input
               type="password"
-              placeholder="أدخل كلمة السر (258369)"
+              placeholder="أدخل كلمة السر"
               value={passInput}
               onChange={(e) => setPassInput(e.target.value)}
               autoFocus
