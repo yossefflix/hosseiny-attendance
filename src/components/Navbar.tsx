@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { 
   LayoutDashboard, 
   CalendarDays, 
@@ -12,7 +12,9 @@ import {
   Flame,
   CloudCheck,
   CloudOff,
-  LogOut
+  LogOut,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { logoutSystem } from './PasswordGate';
 
@@ -37,6 +39,43 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, todayDateStr }) => {
+  const navScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 2) {
+      setCanScrollRight(false);
+      setCanScrollLeft(false);
+      return;
+    }
+    const scrolled = Math.abs(el.scrollLeft);
+    setCanScrollRight(scrolled > 4);
+    setCanScrollLeft(scrolled < maxScroll - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollButtons();
+    const timer = setTimeout(updateScrollButtons, 150);
+    window.addEventListener('resize', updateScrollButtons);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateScrollButtons);
+    };
+  }, [updateScrollButtons]);
+
+  const scrollNav = (direction: 'left' | 'right') => {
+    const el = navScrollRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction === 'left' ? -260 : 260,
+      behavior: 'smooth',
+    });
+  };
+
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'dashboard', label: 'لوحة التحكم', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'daily_report', label: 'التقرير اليومي', icon: <CalendarDays className="w-5 h-5" /> },
@@ -93,26 +132,60 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, todayDa
       </div>
 
       {/* Navigation Tabs Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 bg-slate-950/60 border-t border-slate-800/60 overflow-x-auto no-scrollbar">
-        <nav className="flex space-x-1 space-x-reverse min-w-max py-1">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/20'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      <div className="relative max-w-7xl mx-auto bg-slate-950/60 border-t border-slate-800/60">
+        {canScrollRight && (
+          <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center pr-1 pl-6 bg-gradient-to-l from-slate-950 via-slate-950/90 to-transparent pointer-events-none">
+            <button
+              type="button"
+              onClick={() => scrollNav('right')}
+              aria-label="التمرير لليمين"
+              title="التمرير لليمين"
+              className="pointer-events-auto w-8 h-8 rounded-full bg-slate-800/95 hover:bg-cyan-600 text-slate-200 hover:text-white border border-slate-700 hover:border-cyan-400 shadow-lg flex items-center justify-center transition-all"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={navScrollRef}
+          onScroll={updateScrollButtons}
+          className="px-4 sm:px-6 lg:px-8 overflow-x-auto no-scrollbar scroll-smooth"
+        >
+          <nav className="flex space-x-1 space-x-reverse min-w-max py-1">
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/20'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {canScrollLeft && (
+          <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center pl-1 pr-6 bg-gradient-to-r from-slate-950 via-slate-950/90 to-transparent pointer-events-none">
+            <button
+              type="button"
+              onClick={() => scrollNav('left')}
+              aria-label="التمرير لليسار"
+              title="التمرير لليسار"
+              className="pointer-events-auto w-8 h-8 rounded-full bg-slate-800/95 hover:bg-cyan-600 text-slate-200 hover:text-white border border-slate-700 hover:border-cyan-400 shadow-lg flex items-center justify-center transition-all"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );
