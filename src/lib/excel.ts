@@ -277,7 +277,6 @@ export function exportConsolidatedReportToExcel(
       '#': idx + 1,
       'اسم الموظف': emp.name,
       'الوظيفة': emp.job_title,
-      'المرتب الأساسي (ج.م)': emp.base_salary || 0,
       'أيام الحضور': present,
       'تأخير عادي': late,
       'تأخير شديد': severeLate,
