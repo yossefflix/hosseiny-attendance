@@ -17,6 +17,7 @@ import { EmployeeProfileModal } from '@/components/EmployeeProfileModal';
 import { EditAttendanceModal } from '@/components/EditAttendanceModal';
 import { AuditLogView } from '@/components/AuditLogView';
 import { SettingsView } from '@/components/SettingsView';
+import TransfersView from '@/components/TransfersView';
 import { Employee, AttendanceRecord, AuditLog, SystemSettings, AdvanceRecord, DeductionRecord } from '@/types';
 import { AttendanceStore, getTodayDateString } from '@/lib/store';
 import { PasswordGate } from '@/components/PasswordGate';
@@ -224,6 +225,8 @@ export default function Home() {
               onRefreshData={loadData}
             />
           )}
+
+          {activeTab === 'transfers' && <TransfersView />}
         </main>
 
         {/* Modals */}
