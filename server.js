@@ -285,9 +285,29 @@ app.prepare().then(() => {
     res.json({ success: true, record: newRecord });
   });
 
+  expressApp.post('/api/attendance/checkout', (req, res) => {
+    const db = loadDb();
+    const { employee_id, date, check_out_time } = req.body;
+
+    const record = db.attendance.find((r) => r.employee_id === employee_id && r.date === date);
+    if (!record) {
+      return res.json({ success: false, notCheckedIn: true });
+    }
+
+    if (record.check_out_time) {
+      return res.json({ success: false, isDuplicate: true, record, existingTime: record.check_out_time });
+    }
+
+    record.check_out_time = check_out_time;
+    record.original_check_out_time = record.original_check_out_time || check_out_time;
+    saveDb(db);
+    broadcastUpdate();
+    res.json({ success: true, record });
+  });
+
   expressApp.put('/api/attendance/edit', (req, res) => {
     const db = loadDb();
-    const { recordId, newTime, newStatus, notes, changedBy } = req.body;
+    const { recordId, newTime, newCheckOutTime, newStatus, notes, changedBy } = req.body;
     const record = db.attendance.find((r) => r.id === recordId);
     if (!record) return res.status(404).json({ error: 'Record not found' });
 
@@ -297,6 +317,14 @@ app.prepare().then(() => {
 
     record.original_check_in_time = record.original_check_in_time || oldTime;
     record.check_in_time = newTime;
+    if (newCheckOutTime !== undefined) {
+      if (newCheckOutTime) {
+        record.original_check_out_time = record.original_check_out_time || record.check_out_time || newCheckOutTime;
+        record.check_out_time = newCheckOutTime;
+      } else {
+        record.check_out_time = undefined;
+      }
+    }
     record.status = newStatus;
     record.edited = true;
     record.edited_at = editedAt;

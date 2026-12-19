@@ -37,6 +37,7 @@ export function exportDailyAttendanceExcel(
     const rec = recordsMap.get(emp.id);
     const status = rec ? rec.status : 'absent';
     const checkInTime = rec ? formatArabicTime(rec.check_in_time) : 'لم يسجل';
+    const checkOutTime = rec?.check_out_time ? formatArabicTime(rec.check_out_time) : 'لم ينصرف';
     const statusText = STATUS_ARABIC_MAP[status];
     const editedText = rec?.edited ? `نعم (الأصلي: ${formatArabicTime(rec.original_check_in_time)})` : 'لا';
 
@@ -53,6 +54,7 @@ export function exportDailyAttendanceExcel(
       'الوظيفة': emp.job_title,
       'رقم الهاتف': emp.phone || '-',
       'وقت الحضور': checkInTime,
+      'وقت الانصراف': checkOutTime,
       'حالة الحضور': statusText,
       'ملاحظات / التعديل': editedText,
     };
@@ -332,5 +334,99 @@ export function exportPayrollToExcel(yearMonth: string, payrollRows: any[]) {
   XLSX.utils.book_append_sheet(workbook, mainSheet, `كشف مرتبات ${yearMonth}`);
 
   XLSX.writeFile(workbook, `payroll_report_${yearMonth}.xlsx`);
+}
+
+// Generate Automatic Daily Full Monthly Backup Excel (نسخة احتياطية يومية للشهر بالكامل)
+export function exportFullMonthlyBackupExcel(
+  todayStr: string, // YYYY-MM-DD
+  employees: Employee[],
+  attendanceRecords: AttendanceRecord[],
+  advances: any[],
+  deductions: any[]
+) {
+  const yearMonth = todayStr.slice(0, 7);
+  const [year, month] = yearMonth.split('-').map(Number);
+
+  const monthRecords = attendanceRecords.filter((r) => {
+    if (!r.date) return false;
+    const [rYear, rMonth] = r.date.split('-').map(Number);
+    return rYear === year && rMonth === month;
+  });
+
+  const monthAdvances = advances.filter((a) => {
+    if (!a.date) return false;
+    const [aYear, aMonth] = a.date.split('-').map(Number);
+    return aYear === year && aMonth === month;
+  });
+
+  const monthDeductions = deductions.filter((d) => {
+    if (!d.date) return false;
+    const [dYear, dMonth] = d.date.split('-').map(Number);
+    return dYear === year && dMonth === month;
+  });
+
+  const empMap = new Map<string, Employee>();
+  employees.forEach((e) => empMap.set(e.id, e));
+
+  // Sheet 1: Monthly Consolidated Summary
+  const summaryRows = employees.map((emp, idx) => {
+    const empAtt = monthRecords.filter((r) => r.employee_id === emp.id);
+    const present = empAtt.filter((r) => r.status === 'present').length;
+    const late = empAtt.filter((r) => r.status === 'late').length;
+    const severeLate = empAtt.filter((r) => r.status === 'severe_late').length;
+    const absent = empAtt.filter((r) => r.status === 'absent').length;
+    const leave = empAtt.filter((r) => r.status === 'leave').length;
+    const mission = empAtt.filter((r) => r.status === 'mission').length;
+
+    const totalAdv = monthAdvances
+      .filter((a) => a.employee_id === emp.id)
+      .reduce((sum, a) => sum + (a.amount || 0), 0);
+
+    const empDed = monthDeductions.filter((d) => d.employee_id === emp.id);
+    const totalDedAmount = empDed.reduce((sum, d) => sum + (d.amount || 0), 0);
+    const totalDedDays = empDed.reduce((sum, d) => sum + (d.days || 0), 0);
+
+    return {
+      '#': idx + 1,
+      'اسم الموظف': emp.name,
+      'الوظيفة': emp.job_title,
+      'أيام الحضور': present,
+      'تأخير عادي': late,
+      'تأخير شديد': severeLate,
+      'أيام الغياب': absent,
+      'الإجازات': leave,
+      'المأموريات': mission,
+      'إجمالي السلف (ج.م)': totalAdv,
+      'خصومات مالية (ج.م)': totalDedAmount,
+      'خصم أيام (يوم)': totalDedDays,
+    };
+  });
+
+  // Sheet 2: Detailed Daily Logs for the entire month
+  const sortedRecords = [...monthRecords].sort((a, b) => a.date.localeCompare(b.date));
+  const detailRows = sortedRecords.map((rec, idx) => {
+    const emp = empMap.get(rec.employee_id);
+    return {
+      '#': idx + 1,
+      'التاريخ': rec.date,
+      'اسم الموظف': emp?.name || 'موظف',
+      'الوظيفة': emp?.job_title || '-',
+      'وقت الحضور': rec.check_in_time ? formatArabicTime(rec.check_in_time) : '-',
+      'وقت الانصراف': rec.check_out_time ? formatArabicTime(rec.check_out_time) : 'لم ينصرف',
+      'الحالة': STATUS_ARABIC_MAP[rec.status] || rec.status,
+      'ملاحظات': rec.notes || '-',
+    };
+  });
+
+  const workbook = XLSX.utils.book_new();
+  const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+  XLSX.utils.book_append_sheet(workbook, summarySheet, `ملخص شهر ${yearMonth}`);
+
+  const detailSheet = XLSX.utils.json_to_sheet(
+    detailRows.length > 0 ? detailRows : [{ 'ملاحظة': 'لا توجد سجلات حضور مسجلة في هذا الشهر بعد' }]
+  );
+  XLSX.utils.book_append_sheet(workbook, detailSheet, 'السجل اليومي المفصل');
+
+  XLSX.writeFile(workbook, `نسخة_احتياطية_شهرية_${yearMonth}_بتاريخ_${todayStr}.xlsx`);
 }
 

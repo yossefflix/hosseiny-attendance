@@ -15,9 +15,11 @@ import {
   AlertTriangle,
   UserX,
   Briefcase,
-  DollarSign
+  DollarSign,
+  LogOut
 } from 'lucide-react';
 import { AttendanceStore, formatArabicTime, getTodayDateString, getCurrentTimeString } from '@/lib/store';
+import { exportFullMonthlyBackupExcel } from '@/lib/excel';
 
 interface DashboardViewProps {
   employees: Employee[];
@@ -52,6 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeEmployees = Array.from(uniqueEmployeeMap.values());
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [backupToast, setBackupToast] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<{
     show: boolean;
     employeeName: string;
@@ -124,11 +127,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       });
     } else {
       await onRefreshData();
+      if (typeof window !== 'undefined') {
+        const lastBackup = localStorage.getItem('last_auto_monthly_backup_date');
+        if (lastBackup !== todayStr) {
+          const updatedRecords = result.record
+            ? [...attendanceRecords, result.record]
+            : attendanceRecords;
+          exportFullMonthlyBackupExcel(todayStr, employees, updatedRecords, advances, deductions);
+          localStorage.setItem('last_auto_monthly_backup_date', todayStr);
+          setBackupToast(`✅ تم تنزيل النسخة الاحتياطية اليومية لبيانات الشهر تلقائياً على جهازك (${todayStr})`);
+          setTimeout(() => setBackupToast(null), 6000);
+        }
+      }
+    }
+  };
+
+  // Quick Check-out handler
+  const handleQuickCheckOut = async (emp: Employee) => {
+    const result = await AttendanceStore.recordCheckOut(emp.id, todayStr);
+    if (result.isDuplicate && result.record) {
+      setDuplicateWarning({
+        show: true,
+        employeeName: emp.name,
+        existingTime: formatArabicTime(result.existingTime),
+        record: result.record,
+      });
+    } else {
+      await onRefreshData();
     }
   };
 
   return (
     <div className="space-y-6">
+      {backupToast && (
+        <div className="bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-between shadow-lg animate-fadeIn">
+          <span>{backupToast}</span>
+          <button onClick={() => setBackupToast(null)} className="text-emerald-400 hover:text-white text-xs px-2">✕</button>
+        </div>
+      )}
       {/* Stat Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {/* Total Active Employees */}
@@ -298,15 +334,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <>
                           {/* Time & Badge */}
                           <div className="text-left font-mono">
-                            <span className="text-sm font-bold text-slate-200 block">
-                              {formatArabicTime(rec.check_in_time)}
+                            <span className="text-xs font-bold text-slate-200 block">
+                              دخول: {formatArabicTime(rec.check_in_time)}
                             </span>
+                            {rec.check_out_time && (
+                              <span className="text-xs font-bold text-cyan-400 block">
+                                انصراف: {formatArabicTime(rec.check_out_time)}
+                              </span>
+                            )}
                             {rec.edited && (
                               <span className="text-[10px] text-amber-400 block font-sans">
                                 ✏️ معدل (أصلي {formatArabicTime(rec.original_check_in_time)})
                               </span>
                             )}
                           </div>
+
+                          {/* Check-out Button if checked in & not checked out yet */}
+                          {['present', 'late', 'severe_late'].includes(rec.status) && !rec.check_out_time && (
+                            <button
+                              onClick={() => handleQuickCheckOut(emp)}
+                              title="تسجيل وقت الانصراف الآن"
+                              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all active:scale-95"
+                            >
+                              <LogOut className="w-3.5 h-3.5" />
+                              <span>انصراف</span>
+                            </button>
+                          )}
 
                           {/* Badge indicator */}
                           {rec.status === 'present' && (

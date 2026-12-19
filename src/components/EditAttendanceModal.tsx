@@ -21,6 +21,7 @@ export const EditAttendanceModal: React.FC<EditAttendanceModalProps> = ({
   const employee = employees.find((e) => e.id === record.employee_id);
 
   const [newTime, setNewTime] = useState(record.check_in_time || '09:00');
+  const [newCheckOutTime, setNewCheckOutTime] = useState(record.check_out_time || '');
   const [newStatus, setNewStatus] = useState<AttendanceStatus>(record.status || 'present');
   const [notes, setNotes] = useState(record.notes || '');
 
@@ -31,7 +32,8 @@ export const EditAttendanceModal: React.FC<EditAttendanceModalProps> = ({
       newTime,
       newStatus,
       notes,
-      'الإدارة'
+      'الإدارة',
+      newCheckOutTime
     );
     await onRefreshData();
     onClose();
@@ -84,6 +86,20 @@ export const EditAttendanceModal: React.FC<EditAttendanceModalProps> = ({
               value={newTime}
               onChange={(e) => setNewTime(e.target.value)}
               className="w-full bg-slate-800 text-cyan-300 font-mono text-lg font-bold px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+
+          {/* New Check-Out Time Input */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-indigo-400" />
+              <span>وقت الانصراف (اختياري):</span>
+            </label>
+            <input
+              type="time"
+              value={newCheckOutTime}
+              onChange={(e) => setNewCheckOutTime(e.target.value)}
+              className="w-full bg-slate-800 text-indigo-300 font-mono text-lg font-bold px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-indigo-500"
             />
           </div>
 

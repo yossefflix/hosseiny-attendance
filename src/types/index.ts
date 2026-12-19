@@ -25,6 +25,8 @@ export interface AttendanceRecord {
   date: string; // YYYY-MM-DD
   check_in_time: string; // HH:mm
   original_check_in_time?: string; // HH:mm
+  check_out_time?: string; // HH:mm (وقت الانصراف)
+  original_check_out_time?: string; // HH:mm
   status: AttendanceStatus;
   edited?: boolean;
   edited_at?: string;

@@ -179,6 +179,8 @@ export class AttendanceStore {
             date: item.date ? String(item.date).slice(0, 10) : getTodayDateString(),
             check_in_time: item.check_in_time ? String(item.check_in_time).slice(0, 5) : '09:00',
             original_check_in_time: item.original_check_in_time ? String(item.original_check_in_time).slice(0, 5) : String(item.check_in_time).slice(0, 5),
+            check_out_time: item.check_out_time ? String(item.check_out_time).slice(0, 5) : undefined,
+            original_check_out_time: item.original_check_out_time ? String(item.original_check_out_time).slice(0, 5) : undefined,
           }));
           localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(formatted));
           return formatted;
@@ -580,12 +582,59 @@ export class AttendanceStore {
     return { success: true, record: newRecord };
   }
 
+  static async recordCheckOut(employeeId: string, date: string, customTime?: string): Promise<{ success: boolean; record?: AttendanceRecord; isDuplicate?: boolean; notCheckedIn?: boolean; existingTime?: string }> {
+    const allRecords = this.getAttendance();
+    const record = allRecords.find((r) => r.employee_id === employeeId && r.date === date);
+
+    if (!record) {
+      return { success: false, notCheckedIn: true };
+    }
+
+    if (record.check_out_time) {
+      return {
+        success: false,
+        isDuplicate: true,
+        record,
+        existingTime: record.check_out_time,
+      };
+    }
+
+    const checkOutTime = customTime || getCurrentTimeString();
+    record.check_out_time = checkOutTime;
+    record.original_check_out_time = record.original_check_out_time || checkOutTime;
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(allRecords));
+    }
+
+    try {
+      const res = await fetch('/api/attendance/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_id: employeeId,
+          date,
+          check_out_time: checkOutTime,
+        }),
+      });
+      if (res.ok) {
+        const result = await res.json();
+        return result;
+      }
+    } catch (err) {
+      console.error('Record checkout error:', err);
+    }
+
+    return { success: true, record };
+  }
+
   static async editAttendanceRecord(
     recordId: string,
     newTime: string,
     newStatus: AttendanceStatus,
     notes?: string,
-    changedBy: string = 'الإدارة'
+    changedBy: string = 'الإدارة',
+    newCheckOutTime?: string
   ): Promise<AttendanceRecord | null> {
     const allRecords = this.getAttendance();
     const record = allRecords.find((r) => r.id === recordId);
@@ -596,6 +645,14 @@ export class AttendanceStore {
 
     record.original_check_in_time = record.original_check_in_time || oldTime;
     record.check_in_time = newTime;
+    if (newCheckOutTime !== undefined) {
+      if (newCheckOutTime) {
+        record.original_check_out_time = record.original_check_out_time || record.check_out_time || newCheckOutTime;
+        record.check_out_time = newCheckOutTime;
+      } else {
+        record.check_out_time = undefined;
+      }
+    }
     record.status = newStatus;
     record.edited = true;
     record.edited_at = new Date().toISOString();
@@ -609,7 +666,7 @@ export class AttendanceStore {
       const res = await fetch('/api/attendance/edit', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recordId, newTime, newStatus, notes, changedBy }),
+        body: JSON.stringify({ recordId, newTime, newCheckOutTime, newStatus, notes, changedBy }),
       });
       if (res.ok) {
         const updated = await res.json();

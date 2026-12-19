@@ -123,6 +123,7 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({
                 <th className="px-5 py-3.5 font-bold">اسم الموظف</th>
                 <th className="px-5 py-3.5 font-bold">الوظيفة</th>
                 <th className="px-5 py-3.5 font-bold">وقت الحضور</th>
+                <th className="px-5 py-3.5 font-bold">وقت الانصراف</th>
                 <th className="px-5 py-3.5 font-bold">الحالة</th>
                 <th className="px-5 py-3.5 font-bold">تعديل</th>
               </tr>
@@ -132,6 +133,7 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({
                 const rec = recordsMap.get(emp.id);
                 const status = rec ? rec.status : 'absent';
                 const checkInTime = rec ? formatArabicTime(rec.check_in_time) : 'لم يسجل';
+                const checkOutTime = rec?.check_out_time ? formatArabicTime(rec.check_out_time) : 'لم ينصرف';
 
                 return (
                   <tr key={emp.id} className="hover:bg-slate-800/40 transition-colors">
@@ -139,6 +141,7 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({
                     <td className="px-5 py-3.5 font-semibold text-white">{emp.name}</td>
                     <td className="px-5 py-3.5 text-xs text-slate-400">{emp.job_title}</td>
                     <td className="px-5 py-3.5 font-mono font-bold text-cyan-300">{checkInTime}</td>
+                    <td className="px-5 py-3.5 font-mono font-bold text-indigo-300">{checkOutTime}</td>
                     <td className="px-5 py-3.5">
                       {status === 'present' && (
                         <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs px-3 py-1 rounded-full font-semibold">
